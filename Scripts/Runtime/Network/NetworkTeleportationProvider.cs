@@ -67,7 +67,10 @@ namespace cpvr_vr_suite.Scripts.Runtime.Network
         void OnInteractionEnded(GameObject interactorObject)
         {
             if (!interactorObject.name.Contains("Teleport")) return;
-            
+            // Only the hand that claimed the ray may release it, else the other hand's active ray loses ownership
+            if (m_currentRayRenderer == null || m_currentRayRenderer.gameObject != interactorObject) return;
+
+            m_currentRayRenderer = null;
             GroupedTeleportationManager.ReleaseOwnership();
         }
     }

@@ -7,6 +7,7 @@ using Unity.Netcode;
 using Unity.XR.CoreUtils;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.XR.Interaction.Toolkit.Locomotion;
 
 namespace cpvr_vr_suite.Scripts.Runtime.Network
 {
@@ -23,6 +24,7 @@ namespace cpvr_vr_suite.Scripts.Runtime.Network
         });
 
         Vector3[] m_markers = new Vector3[2];
+        Vector3 m_teleportOffset;
 
         public override void OnNetworkSpawn()
         {
@@ -38,14 +40,15 @@ namespace cpvr_vr_suite.Scripts.Runtime.Network
             LocalTeleportation = false;
             m_networkTeleportationProvider = RigManager.Instance.Get<NetworkTeleportationProvider>();
             m_networkTeleportationProvider.GroupedTeleportationManager = this;
-            m_networkTeleportationProvider.locomotionEnded += (_) => StartTeleportation();
+            m_networkTeleportationProvider.locomotionStarted += OnLocomotionStarted;
+            m_networkTeleportationProvider.locomotionEnded += OnLocomotionEnded;
 
             m_ownerId.OnValueChanged += (_, newOwnerId) =>
             {
                 Debug.Log($"Ray owner id: {newOwnerId}");
                 var value = newOwnerId != NetworkManager.Singleton.LocalClientId && newOwnerId != ulong.MaxValue;
                 m_lineRenderer.enabled = value;
-                RigManager.Instance.Get<RigOrchestrator>().BlockTeleport(value);
+                RigManager.Instance.Get<RigOrchestrator>().BlockTeleport(this, value);
                 Debug.Log($"Teleport allowed: {!value}");
             };
 
@@ -59,9 +62,16 @@ namespace cpvr_vr_suite.Scripts.Runtime.Network
 
         public override void OnNetworkDespawn()
         {
-            m_networkTeleportationProvider.GroupedTeleportationManager = null;
-            m_networkTeleportationProvider.locomotionEnded -= (_) => StartTeleportation();
+            if (m_networkTeleportationProvider != null)
+            {
+                m_networkTeleportationProvider.GroupedTeleportationManager = null;
+                m_networkTeleportationProvider.locomotionStarted -= OnLocomotionStarted;
+                m_networkTeleportationProvider.locomotionEnded -= OnLocomotionEnded;
+            }
             NetworkManager.SceneManager.OnLoadEventCompleted -= OnLoadEventCompleted;
+
+            if (RigManager.Instance != null && RigManager.Instance.TryGet<RigOrchestrator>(out var orchestrator))
+                orchestrator.BlockTeleport(this, false);
         }
 
         public bool OwnsTeleportRay() => m_ownerId.Value == NetworkManager.Singleton.LocalClientId;
@@ -132,12 +142,17 @@ namespace cpvr_vr_suite.Scripts.Runtime.Network
                 ReleaseOwnershipRpc();
         }
 
+        // Offset must be taken before the local teleport moves the camera; locomotionEnded fires after it
+        void OnLocomotionStarted(LocomotionProvider _) => m_teleportOffset = GetOffset();
+
+        void OnLocomotionEnded(LocomotionProvider _) => StartTeleportation();
+
         public void StartTeleportation()
         {
             if (OwnsTeleportRay() &&
-                m_positionsData.Value.Positions.Count() > 0)
+                m_positionsData.Value.Positions?.Length > 0)
             {
-                var position = m_positionsData.Value.Positions.Last() + GetOffset();
+                var position = m_positionsData.Value.Positions.Last() + m_teleportOffset;
                 SendTeleportPositionRpc(position);
             }
         }

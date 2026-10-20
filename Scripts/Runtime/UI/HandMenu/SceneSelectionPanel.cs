@@ -33,8 +33,11 @@ namespace cpvr_vr_suite.Scripts.Runtime.UI
 
             m_sceneHandler.SceneChangeStarted += FadeOut;
             m_sceneHandler.SceneChangeCompleted += FadeIn;
-            m_sceneHandler.SceneChangeStarted += m_loadingIndicator.StartLoading;
-            m_sceneHandler.SceneChangeCompleted += m_loadingIndicator.StopLoading;
+            if (m_loadingIndicator != null)
+            {
+                m_sceneHandler.SceneChangeStarted += m_loadingIndicator.StartLoading;
+                m_sceneHandler.SceneChangeCompleted += m_loadingIndicator.StopLoading;
+            }
 
             if (TryGetComponent<HandmenuPanel>(out var panel))
                 m_handMenuController = panel.HandMenuController;
@@ -47,8 +50,12 @@ namespace cpvr_vr_suite.Scripts.Runtime.UI
 
             m_sceneHandler.SceneChangeStarted -= FadeOut;
             m_sceneHandler.SceneChangeCompleted -= FadeIn;
-            m_sceneHandler.SceneChangeStarted -= m_loadingIndicator.StartLoading;
-            m_sceneHandler.SceneChangeCompleted -= m_loadingIndicator.StopLoading;
+            // Null if Start never ran (panel deactivated before first frame)
+            if (m_loadingIndicator != null)
+            {
+                m_sceneHandler.SceneChangeStarted -= m_loadingIndicator.StartLoading;
+                m_sceneHandler.SceneChangeCompleted -= m_loadingIndicator.StopLoading;
+            }
         }
 
         public void InitializeScenes()

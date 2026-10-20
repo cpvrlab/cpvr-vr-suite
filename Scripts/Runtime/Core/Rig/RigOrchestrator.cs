@@ -13,6 +13,7 @@ namespace cpvr_vr_suite.Scripts.Runtime.Core
         [field: SerializeField] public HandInteractorManager RightHandInteractorManager { get; private set; }
 
         readonly List<InteractorManager> m_interactorManagers = new();
+        readonly HashSet<object> m_teleportBlockers = new();
 
         void Awake()
         {
@@ -40,7 +41,7 @@ namespace cpvr_vr_suite.Scripts.Runtime.Core
             else
                 Debug.LogWarning("No GazeManager found.");
 
-            BlockTeleport(value);
+            BlockTeleport(handMenuManager, value);
         }
 
         public bool TryGetInteractorManager<T>(out T interactorManager) where T : InteractorManager
@@ -49,12 +50,19 @@ namespace cpvr_vr_suite.Scripts.Runtime.Core
             return interactorManager != null;
         }
 
-        public void BlockTeleport(bool value)
+        // Hand menu, calibration and network ray ownership block independently; teleport stays blocked while any source holds a block
+        public void BlockTeleport(object source, bool value)
         {
+            if (value)
+                m_teleportBlockers.Add(source);
+            else
+                m_teleportBlockers.Remove(source);
+
+            var blocked = m_teleportBlockers.Count > 0;
             if (LeftHandInteractorManager != null)
-                LeftHandInteractorManager.BlockTeleport(value);
+                LeftHandInteractorManager.BlockTeleport(blocked);
             if (RightHandInteractorManager != null)
-                RightHandInteractorManager.BlockTeleport(value);
+                RightHandInteractorManager.BlockTeleport(blocked);
         }
     }
 }
