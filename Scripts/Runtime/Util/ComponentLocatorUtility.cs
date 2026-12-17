@@ -23,7 +23,7 @@ static class ComponentLocatorUtility<T> where T : Component
     {
         if (s_ComponentCache == null)
         {
-            s_ComponentCache = Object.FindFirstObjectByType<T>();
+            s_ComponentCache = Object.FindAnyObjectByType<T>();
 
             if (s_ComponentCache == null)
                 s_ComponentCache = new GameObject(typeof(T).Name, typeof(T)).GetComponent<T>();
@@ -46,7 +46,7 @@ static class ComponentLocatorUtility<T> where T : Component
             return true;
         }
 
-        s_ComponentCache = Object.FindFirstObjectByType<T>();
+        s_ComponentCache = Object.FindAnyObjectByType<T>();
         component = s_ComponentCache;
         return component != null;
     }

@@ -16,7 +16,11 @@ namespace cpvr_vr_suite.Scripts.Runtime.Misc
 
         public void CreateTeleportAreas(Scene activeScene)
         {
+#if UNITY_6000_7_OR_NEWER
+            var allGameObjects = FindObjectsByType<GameObject>(FindObjectsInactive.Include);
+#else
             var allGameObjects = FindObjectsByType<GameObject>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+#endif
             var allTeleportObjects = allGameObjects.Where(go => go.scene == activeScene &&
                                         go.layer == LayerMask.NameToLayer("Teleport")).ToList();
             var allNonTeleportObjects = allGameObjects.Where(go => go.scene == activeScene &&

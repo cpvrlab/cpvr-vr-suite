@@ -973,7 +973,11 @@ public class ResourceChecker : EditorWindow {
 			return (T[])meshfilters.ToArray ();
 		}
 		else
+#if UNITY_6000_7_OR_NEWER
+			return (T[])FindObjectsByType<T>();
+#else
 			return (T[])FindObjectsByType<T>(FindObjectsSortMode.None);
+#endif
 	}
 
 	private TextureDetails GetTextureDetail(Texture tTexture, Material tMaterial, MaterialDetails tMaterialDetails)

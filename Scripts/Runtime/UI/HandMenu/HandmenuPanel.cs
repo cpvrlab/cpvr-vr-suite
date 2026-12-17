@@ -35,7 +35,7 @@ namespace cpvr_vr_suite.Scripts.Runtime.UI
         void Init()
         {
             if (HandMenuController == null)
-                HandMenuController = FindFirstObjectByType(typeof(HandMenuController), FindObjectsInactive.Include) as HandMenuController;
+                HandMenuController = FindAnyObjectByType(typeof(HandMenuController), FindObjectsInactive.Include) as HandMenuController;
             if (HandMenuController != null)
                 HandMenuController.RegisterPanel(this);
             else

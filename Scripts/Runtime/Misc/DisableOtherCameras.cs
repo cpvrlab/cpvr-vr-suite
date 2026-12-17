@@ -21,7 +21,11 @@ namespace cpvr_vr_suite.Scripts.Runtime.Misc
             if (m_camera == null || !m_camera.CompareTag("MainCamera")) return;
 
             var rigCameraObject = m_camera.gameObject;
+#if UNITY_6000_7_OR_NEWER
+            var allGameObjects = FindObjectsByType<GameObject>();
+#else
             var allGameObjects = FindObjectsByType<GameObject>(FindObjectsSortMode.None);
+#endif
             var allOtherCameras = allGameObjects.Where(
                 go => go.scene == activeScene &&
                 go.TryGetComponent<Camera>(out var _) &&
