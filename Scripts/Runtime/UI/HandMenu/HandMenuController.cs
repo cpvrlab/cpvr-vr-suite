@@ -25,8 +25,9 @@ namespace cpvr_vr_suite.Scripts.Runtime.UI
         RigOrchestrator m_orchestrator;
         bool m_initialized = false;
         EventTrigger.Entry m_hover;
-        EventTrigger.Entry m_click;
+        EventTrigger.Entry m_select;
         EventTrigger.Entry m_deselect;
+        readonly HashSet<Selectable> m_elementsWithFeedback = new();
 
         void Awake()
         {
@@ -34,14 +35,24 @@ namespace cpvr_vr_suite.Scripts.Runtime.UI
             m_hover.eventID = EventTriggerType.PointerEnter;
             m_hover.callback.AddListener(_ => { PlaySound(_hoverClip); });
 
-            m_click = new EventTrigger.Entry();
-            m_click.eventID = EventTriggerType.Select;
-            m_click.callback.AddListener(_ => { PlaySound(_clickClip); });
+            // Input fields keep their selection while they are edited.
+            m_select = new EventTrigger.Entry();
+            m_select.eventID = EventTriggerType.Select;
+            m_select.callback.AddListener(_ => { PlaySound(_clickClip); });
 
             m_deselect = new EventTrigger.Entry();
             m_deselect.eventID = EventTriggerType.Deselect;
             m_deselect.callback.AddListener(_ => { PlaySound(_clickClip); });
 
+            // Subscribed for the whole lifetime, not in OnEnable: the XRI HandMenu hides the menu
+            // (its parent) when the palm turns away, and dynamic panels must still be removed
+            // when the scene changes while the menu is hidden.
+            SceneManager.activeSceneChanged += OnActiveSceneChanged;
+        }
+
+        void OnDestroy()
+        {
+            SceneManager.activeSceneChanged -= OnActiveSceneChanged;
         }
 
         void Start()
@@ -51,20 +62,15 @@ namespace cpvr_vr_suite.Scripts.Runtime.UI
             CloseAllPanels();
         }
 
-        void OnEnable()
-        {
-            SceneManager.activeSceneChanged += (_, _) => UnregisterDynamicPanels();
-        }
-
         void OnDisable()
         {
-            SceneManager.activeSceneChanged -= (_, _) => UnregisterDynamicPanels();
-
             CloseAllPanels();
 
             if (m_orchestrator != null)
                 m_orchestrator.ToggleHandMenu(false);
         }
+
+        void OnActiveSceneChanged(Scene _, Scene __) => UnregisterDynamicPanels();
 
         public void OpenPanel(HandmenuPanel panel)
         {
@@ -157,9 +163,14 @@ namespace cpvr_vr_suite.Scripts.Runtime.UI
             foreach (var panel in _panels) panel.gameObject.SetActive(false);
         }
 
+        /// <summary>How long the click sound plays, in seconds (a lower pitch plays longer).</summary>
+        public float ClickSoundDuration =>
+            _clickClip.clip != null ? _clickClip.clip.length / Mathf.Max(0.1f, _clickClip.pitch - 0.025f) : 0f;
+
         void PlaySound(SoundClip clip)
         {
-            var go = Instantiate(new GameObject("SoundFX"), transform);
+            var go = new GameObject("SoundFX");
+            go.transform.SetParent(transform, false);
             var source = go.AddComponent<AudioSource>();
             source.clip = clip.clip;
             source.volume = clip.volume;
@@ -183,25 +194,46 @@ namespace cpvr_vr_suite.Scripts.Runtime.UI
                 AddInputFieldSoundFeedback(inputField);
         }
 
+        // Buttons and toggles get the click sound from onClick / onValueChanged, so it plays
+        // whenever the element really fires, however it was triggered. An EventTrigger is only
+        // added for the optional hover sound, because it also takes drag and scroll events.
         public void AddButtonSoundFeedback(Button button)
         {
-            var uiInteraction = button.gameObject.AddComponent<EventTrigger>();
-            if (_playHoverSound) uiInteraction.triggers.Add(m_hover);
-            uiInteraction.triggers.Add(m_click);
+            if (!m_elementsWithFeedback.Add(button)) return;
+            button.onClick.AddListener(OnElementActivated);
+            AddHoverSound(button.gameObject);
         }
 
         public void AddToggleSoundFeedback(Toggle toggle)
         {
-            var uiInteraction = toggle.gameObject.AddComponent<EventTrigger>();
-            if (_playHoverSound) uiInteraction.triggers.Add(m_hover);
-            uiInteraction.triggers.Add(m_click);
+            if (!m_elementsWithFeedback.Add(toggle)) return;
+            toggle.onValueChanged.AddListener(_ => OnElementActivated());
+            AddHoverSound(toggle.gameObject);
+        }
+
+        void AddHoverSound(GameObject go)
+        {
+            if (!_playHoverSound) return;
+            var uiInteraction = go.AddComponent<EventTrigger>();
+            uiInteraction.triggers.Add(m_hover);
+        }
+
+        // Plays the click sound and clears the selection. A selected element shows its Selected
+        // color instead of the Highlighted color, so without this a second poke on the same
+        // element would show no hover.
+        void OnElementActivated()
+        {
+            PlaySound(_clickClip);
+            if (EventSystem.current != null)
+                EventSystem.current.SetSelectedGameObject(null);
         }
 
         public void AddInputFieldSoundFeedback(TMP_InputField inputField)
         {
+            if (!m_elementsWithFeedback.Add(inputField)) return;
             var uiInteraction = inputField.gameObject.AddComponent<EventTrigger>();
             if (_playHoverSound) uiInteraction.triggers.Add(m_hover);
-            uiInteraction.triggers.Add(m_click);
+            uiInteraction.triggers.Add(m_select);
             uiInteraction.triggers.Add(m_deselect);
         }
     }

@@ -23,12 +23,24 @@ namespace cpvr_vr_suite.Scripts.Runtime.UI
             HandMenuController.OpenMainPanel();
         }
 
-        public void OnQuitClicked()
+        static bool s_quitting;
+
+        // Waits until the click sound has played, then quits. Awaitable instead of a coroutine,
+        // because the hand menu (and this panel) can be hidden while waiting.
+        public async void OnQuitClicked()
         {
+            if (s_quitting) return;
+            s_quitting = true;
+
+            var delay = HandMenuController != null ? HandMenuController.ClickSoundDuration : 0f;
+            if (delay > 0f)
+                await Awaitable.WaitForSecondsAsync(delay);
+
 #if UNITY_EDITOR
+            s_quitting = false;
             UnityEditor.EditorApplication.isPlaying = false;
 #else
-        Application.Quit();
+            Application.Quit();
 #endif
         }
 
