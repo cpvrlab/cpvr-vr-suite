@@ -26,6 +26,23 @@ namespace cpvr_vr_suite.Scripts.Runtime.Network
         Vector3[] m_markers = new Vector3[2];
         Vector3 m_teleportOffset;
 
+        // True once this client knows the room markers, from a saved calibration or a new one
+        public bool IsCalibrated { get; private set; }
+
+        // True while a calibrated network session aligns the virtual world with the real room for all
+        // co-located users. This manager then sets the rig pose alone: other scripts must not move or
+        // turn the rig, or they break the shared alignment.
+        public static bool IsRoomAlignmentActive
+        {
+            get
+            {
+                var manager = NetworkController.Instance != null
+                    ? NetworkController.Instance.GroupedTeleportationManager
+                    : null;
+                return manager != null && manager.IsSpawned && manager.IsCalibrated;
+            }
+        }
+
         public override void OnNetworkSpawn()
         {
             NetworkController.Instance.GroupedTeleportationManager = this;
@@ -34,6 +51,7 @@ namespace cpvr_vr_suite.Scripts.Runtime.Network
             {
                 m_markers[0] = pos1;
                 m_markers[1] = pos2;
+                IsCalibrated = true;
                 RecenterXROrigin();
             }
 
@@ -89,7 +107,11 @@ namespace cpvr_vr_suite.Scripts.Runtime.Network
             SetNewPosition(Vector3.zero, true);
         }
 
-        public void SetMarkers(Vector3[] markers) => m_markers = markers;
+        public void SetMarkers(Vector3[] markers)
+        {
+            m_markers = markers;
+            IsCalibrated = true;
+        }
 
         void SetNewPosition(Vector3 position, bool withRecenter)
         {
@@ -102,10 +124,20 @@ namespace cpvr_vr_suite.Scripts.Runtime.Network
 
         public void RecenterXROrigin()
         {
+            var xrOriginTransform = RigManager.Instance.Get<XROrigin>().transform;
+
+            // Without room markers there is no room direction to align with: move the rig to the group
+            // position but keep the user's view direction. Turning it to a fixed angle would also swing
+            // the head around the origin and move the teleport owner off the target.
+            if (!IsCalibrated)
+            {
+                xrOriginTransform.position = transform.position;
+                return;
+            }
+
             var localOrigin = m_markers[0];
             var localForward = (m_markers[1] - m_markers[0]).normalized;
             var angle = Vector3.SignedAngle(localForward, Vector3.forward, Vector3.up);
-            var xrOriginTransform = RigManager.Instance.Get<XROrigin>().transform;
 
             xrOriginTransform.SetPositionAndRotation(transform.position, Quaternion.AngleAxis(angle, Vector3.up));
             xrOriginTransform.position = xrOriginTransform.TransformPoint(-localOrigin);

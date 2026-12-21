@@ -50,8 +50,16 @@ namespace cpvr_vr_suite.Scripts.Runtime.Core
 
             MarkerPrefs.SavePrefs(coordinates[0], coordinates[1]);
 
-            NetworkController.Instance.GroupedTeleportationManager.SetMarkers(coordinates);
-            NetworkController.Instance.GroupedTeleportationManager.RecenterXROrigin();
+            // Without a network session the markers are only saved: GroupedTeleportationManager
+            // loads them when the next session starts
+            var manager = NetworkController.Instance != null
+                ? NetworkController.Instance.GroupedTeleportationManager
+                : null;
+            if (manager == null || !manager.IsSpawned)
+                return;
+
+            manager.SetMarkers(coordinates);
+            manager.RecenterXROrigin();
         }
 
         void SetInteractables(bool value)

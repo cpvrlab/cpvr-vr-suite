@@ -13482,7 +13482,7 @@ MonoBehaviour:
   m_Camera: {fileID: 2696376401687038448}
   m_OriginBaseGameObject: {fileID: 4765766607371932818}
   m_CameraFloorOffsetObject: {fileID: 664659055164867621}
-  m_RequestedTrackingOriginMode: 0
+  m_RequestedTrackingOriginMode: 2
   m_CameraYOffset: 1.36144
 --- !u!143 &7572602122225213214
 CharacterController:
