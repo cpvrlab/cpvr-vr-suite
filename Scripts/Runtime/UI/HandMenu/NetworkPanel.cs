@@ -283,7 +283,6 @@ namespace cpvr_vr_suite.Scripts.Runtime.UI
         {
             m_isCalibrating = !m_isCalibrating;
             UpdateCalibrationButton();
-            RigManager.Instance.Get<RigOrchestrator>().BlockTeleport(this, m_isCalibrating);
             m_calibrationManager.Calibrate();
         }
 
@@ -293,8 +292,6 @@ namespace cpvr_vr_suite.Scripts.Runtime.UI
             if (!m_isCalibrating) return;
             m_isCalibrating = false;
             UpdateCalibrationButton();
-            if (RigManager.Instance != null)
-                RigManager.Instance.Get<RigOrchestrator>().BlockTeleport(this, false);
             if (m_calibrationManager != null)
                 m_calibrationManager.CancelCalibration();
         }

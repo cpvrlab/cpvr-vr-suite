@@ -8,6 +8,23 @@ namespace cpvr_vr_suite.Scripts.Runtime.Network
         LineRenderer m_currentRayRenderer;
         public GroupedTeleportationManager GroupedTeleportationManager { get; set; }
 
+        bool m_isSuspended;
+
+        /// <summary>
+        /// While true, the teleport rays are used for something else (the calibration): they don't
+        /// teleport, are not shared with the other users and are not blocked by another user's ray.
+        /// </summary>
+        public bool IsSuspended
+        {
+            get => m_isSuspended;
+            set
+            {
+                m_isSuspended = value;
+                if (GroupedTeleportationManager != null)
+                    GroupedTeleportationManager.UpdateTeleportBlock();
+            }
+        }
+
         [field: SerializeField] public GameObject LeftHandTeleport { get; private set; }
         bool m_leftPreviousState;
         [field: SerializeField] public GameObject RightHandTeleport { get; private set; }
@@ -17,24 +34,27 @@ namespace cpvr_vr_suite.Scripts.Runtime.Network
         {
             if (GroupedTeleportationManager != null)
             {
-                if (m_leftPreviousState != LeftHandTeleport.activeSelf)
+                var leftState = LeftHandTeleport.activeSelf && !IsSuspended;
+                var rightState = RightHandTeleport.activeSelf && !IsSuspended;
+
+                if (m_leftPreviousState != leftState)
                 {
-                    if (LeftHandTeleport.activeSelf)
+                    if (leftState)
                         OnInteractionStarted(LeftHandTeleport);
                     else
                         OnInteractionEnded(LeftHandTeleport);
                 }
 
-                if (m_rightPreviousState != RightHandTeleport.activeSelf)
+                if (m_rightPreviousState != rightState)
                 {
-                    if (RightHandTeleport.activeSelf)
+                    if (rightState)
                         OnInteractionStarted(RightHandTeleport);
                     else
                         OnInteractionEnded(RightHandTeleport);
                 }
 
-                m_leftPreviousState = LeftHandTeleport.activeSelf;
-                m_rightPreviousState = RightHandTeleport.activeSelf;
+                m_leftPreviousState = leftState;
+                m_rightPreviousState = rightState;
 
                 if (GroupedTeleportationManager.OwnsTeleportRay() &&
                     m_currentRayRenderer != null)
@@ -51,7 +71,7 @@ namespace cpvr_vr_suite.Scripts.Runtime.Network
 
         public override bool QueueTeleportRequest(TeleportRequest teleportRequest)
         {
-            var condition = GroupedTeleportationManager == null || GroupedTeleportationManager.OwnsTeleportRay() || GroupedTeleportationManager.LocalTeleportation;
+            var condition = !IsSuspended && (GroupedTeleportationManager == null || GroupedTeleportationManager.OwnsTeleportRay() || GroupedTeleportationManager.LocalTeleportation);
             Debug.Log($"Teleport request success: {condition}");
             return condition && base.QueueTeleportRequest(teleportRequest);
         }

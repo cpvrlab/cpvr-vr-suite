@@ -50,7 +50,7 @@ namespace cpvr_vr_suite.Scripts.Runtime.Core
             return interactorManager != null;
         }
 
-        // Hand menu, calibration and network ray ownership block independently; teleport stays blocked while any source holds a block
+        // Hand menu and network ray ownership block independently; teleport stays blocked while any source holds a block
         public void BlockTeleport(object source, bool value)
         {
             if (value)

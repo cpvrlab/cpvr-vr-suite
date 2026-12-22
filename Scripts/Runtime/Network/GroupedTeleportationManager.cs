@@ -64,10 +64,8 @@ namespace cpvr_vr_suite.Scripts.Runtime.Network
             m_ownerId.OnValueChanged += (_, newOwnerId) =>
             {
                 Debug.Log($"Ray owner id: {newOwnerId}");
-                var value = newOwnerId != NetworkManager.Singleton.LocalClientId && newOwnerId != ulong.MaxValue;
-                m_lineRenderer.enabled = value;
-                RigManager.Instance.Get<RigOrchestrator>().BlockTeleport(this, value);
-                Debug.Log($"Teleport allowed: {!value}");
+                m_lineRenderer.enabled = IsOwnedByOther(newOwnerId);
+                UpdateTeleportBlock();
             };
 
             m_positionsData.OnValueChanged += (_, newValue) => UpdateLineRenderer(newValue.Positions);
@@ -90,6 +88,20 @@ namespace cpvr_vr_suite.Scripts.Runtime.Network
 
             if (RigManager.Instance != null && RigManager.Instance.TryGet<RigOrchestrator>(out var orchestrator))
                 orchestrator.BlockTeleport(this, false);
+        }
+
+        static bool IsOwnedByOther(ulong ownerId) =>
+            ownerId != NetworkManager.Singleton.LocalClientId && ownerId != ulong.MaxValue;
+
+        /// <summary>
+        /// Blocks the local teleport rays while another user owns the shared ray, except while they
+        /// are suspended from teleporting anyway (calibration).
+        /// </summary>
+        public void UpdateTeleportBlock()
+        {
+            if (!IsSpawned) return;
+            var suspended = m_networkTeleportationProvider != null && m_networkTeleportationProvider.IsSuspended;
+            RigManager.Instance.Get<RigOrchestrator>().BlockTeleport(this, IsOwnedByOther(m_ownerId.Value) && !suspended);
         }
 
         public bool OwnsTeleportRay() => m_ownerId.Value == NetworkManager.Singleton.LocalClientId;

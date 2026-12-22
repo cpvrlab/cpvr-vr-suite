@@ -1,16 +1,28 @@
+using System.Linq;
 using cpvr_vr_suite.Scripts.Runtime.Network;
+using Unity.XR.CoreUtils;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.XR.Interaction.Toolkit;
+using UnityEngine.XR.Interaction.Toolkit.Interactors;
 
 namespace cpvr_vr_suite.Scripts.Runtime.Core
 {
+    /// <summary>
+    /// Calibrates the room for co-located sessions with two markers on the floor. They are placed
+    /// with the teleport gesture: point with one hand, confirm with the other. The right hand
+    /// places the first (red) marker, the left hand the second (blue) one.
+    /// </summary>
     public class CalibrationManager : MonoBehaviour
     {
+        [SerializeField] CalibrationSurface m_surface;
         [SerializeField] Collider m_planeCollider;
         [SerializeField] Transform m_firstMarker;
         [SerializeField] Transform m_secondMarker;
 
         Passthrough m_passthrough;
+        CalibrationMarker m_rightHandMarker;
+        CalibrationMarker m_leftHandMarker;
         bool m_isCalibrating;
 
         void Start()
@@ -18,27 +30,28 @@ namespace cpvr_vr_suite.Scripts.Runtime.Core
             m_isCalibrating = false;
             m_firstMarker.gameObject.SetActive(false);
             m_secondMarker.gameObject.SetActive(false);
+            m_surface.enabled = false;
 
-            if (MarkerPrefs.LoadPrefs(out var pos1, out var pos2))
-            {
-                m_firstMarker.position = pos1;
-                m_secondMarker.position = pos2;
-            }
+            LoadMarkers();
 
             m_passthrough = RigManager.Instance ? RigManager.Instance.Get<Passthrough>() : null;
         }
 
+        void OnEnable() => m_surface.PositionConfirmed += PlaceMarker;
+
+        void OnDisable() => m_surface.PositionConfirmed -= PlaceMarker;
+
+        // After HandInteractorManager.Update, which switches the teleport rays on and off
+        void LateUpdate()
+        {
+            if (!m_isCalibrating) return;
+            m_rightHandMarker.UpdateDimming();
+            m_leftHandMarker.UpdateDimming();
+        }
+
         public void Calibrate()
         {
-            m_isCalibrating = !m_isCalibrating;
-
-            m_passthrough.ActivePassthrough(m_isCalibrating, !m_isCalibrating);
-
-            SetInteractables(!m_isCalibrating);
-
-            m_firstMarker.gameObject.SetActive(m_isCalibrating);
-            m_secondMarker.gameObject.SetActive(m_isCalibrating);
-            m_planeCollider.enabled = m_isCalibrating;
+            SetCalibrating(!m_isCalibrating);
 
             if (!m_isCalibrating)
                 SaveCalibration();
@@ -51,23 +64,65 @@ namespace cpvr_vr_suite.Scripts.Runtime.Core
         public void CancelCalibration()
         {
             if (!m_isCalibrating) return;
-            m_isCalibrating = false;
+            SetCalibrating(false);
+            LoadMarkers();
+        }
+
+        void SetCalibrating(bool value)
+        {
+            m_isCalibrating = value;
+            FindRays();
 
             if (m_passthrough != null)
-                m_passthrough.ActivePassthrough(false, true);
+                m_passthrough.ActivePassthrough(value, !value);
 
-            SetInteractables(true);
+            SetInteractables(!value);
 
-            m_firstMarker.gameObject.SetActive(false);
-            m_secondMarker.gameObject.SetActive(false);
-            m_planeCollider.enabled = false;
+            // The teleport rays now place the markers: they must neither teleport nor be shared
+            // with the other users
+            if (RigManager.Instance != null &&
+                RigManager.Instance.TryGet<NetworkTeleportationProvider>(out var teleportationProvider))
+                teleportationProvider.IsSuspended = value;
 
-            // Same as Start: the markers show the saved calibration again
-            if (MarkerPrefs.LoadPrefs(out var pos1, out var pos2))
-            {
-                m_firstMarker.position = pos1;
-                m_secondMarker.position = pos2;
-            }
+            m_planeCollider.enabled = value;
+            m_surface.enabled = value;
+
+            // Only the calibration floor: colliders of the hidden scene would block the rays
+            LayerMask raycastMask = 1 << m_planeCollider.gameObject.layer;
+            m_rightHandMarker.SetActive(value, raycastMask);
+            m_leftHandMarker.SetActive(value, raycastMask);
+        }
+
+        void FindRays()
+        {
+            if (m_rightHandMarker != null) return;
+
+            // Hands and controllers; the rays are inactive while nobody points
+            var teleportLayer = InteractionLayerMask.GetMask("Teleport");
+            var rays = RigManager.Instance.Get<XROrigin>().GetComponentsInChildren<XRRayInteractor>(true)
+                .Where(ray => ray.interactionLayers.value == teleportLayer)
+                .ToList();
+            m_rightHandMarker = new CalibrationMarker(m_firstMarker,
+                rays.Where(ray => ray.handedness == InteractorHandedness.Right));
+            m_leftHandMarker = new CalibrationMarker(m_secondMarker,
+                rays.Where(ray => ray.handedness == InteractorHandedness.Left));
+        }
+
+        void PlaceMarker(XRRayInteractor interactor, Vector3 position)
+        {
+            if (!m_isCalibrating) return;
+            if (m_rightHandMarker.IsPlacedBy(interactor))
+                m_firstMarker.position = position;
+            else if (m_leftHandMarker.IsPlacedBy(interactor))
+                m_secondMarker.position = position;
+        }
+
+        // The saved positions are relative to the XR Origin, like in SaveCalibration
+        void LoadMarkers()
+        {
+            if (!MarkerPrefs.LoadPrefs(out var pos1, out var pos2)) return;
+            m_firstMarker.localPosition = pos1;
+            m_secondMarker.localPosition = pos2;
         }
 
         void SaveCalibration()
