@@ -100,6 +100,10 @@ namespace cpvr_vr_suite.Scripts.Runtime.UI
 
         public void ToggleMenu()
         {
+            // The menu pinch also arrives while the menu is hidden (palm turned away, or the user
+            // looks elsewhere). Opening it then would block the teleport rays with no menu in sight.
+            if (!isActiveAndEnabled) return;
+
             foreach (var panel in _panels)
             {
                 if (panel.gameObject.activeSelf)
@@ -110,6 +114,9 @@ namespace cpvr_vr_suite.Scripts.Runtime.UI
                     return;
                 }
             }
+
+            // While one hand points, a pinch of the menu hand is the confirmation, not the menu gesture
+            if (m_orchestrator != null && m_orchestrator.IsPointing) return;
 
             if (OpenLastPanel && m_lastPanel != null && _panels.Contains(m_lastPanel))
                 OpenPanel(m_lastPanel);

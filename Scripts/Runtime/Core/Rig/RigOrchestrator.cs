@@ -15,6 +15,11 @@ namespace cpvr_vr_suite.Scripts.Runtime.Core
         readonly List<InteractorManager> m_interactorManagers = new();
         readonly HashSet<object> m_teleportBlockers = new();
 
+        /// <summary>True while a hand points with its teleport ray (teleport or calibration).</summary>
+        public bool IsPointing =>
+            (LeftHandInteractorManager != null && LeftHandInteractorManager.IsPointing) ||
+            (RightHandInteractorManager != null && RightHandInteractorManager.IsPointing);
+
         void Awake()
         {
             Origin = transform;
@@ -33,8 +38,10 @@ namespace cpvr_vr_suite.Scripts.Runtime.Core
 
         public void ToggleHandMenu(bool value)
         {
-            if (!TryGetInteractorManager<HandMenuManager>(out var handMenuManager) ||
-                (handMenuManager != null && handMenuManager.Blocked)) return;
+            if (!TryGetInteractorManager<HandMenuManager>(out var handMenuManager)) return;
+
+            // Closing must always get through: blocking the menu hides it, and the rays would stay blocked
+            if (value && handMenuManager.Blocked) return;
 
             if (TryGetInteractorManager<GazeManager>(out var gazeManager))
                 gazeManager.BlockInteractor(value);

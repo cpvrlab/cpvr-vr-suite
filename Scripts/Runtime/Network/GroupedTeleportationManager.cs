@@ -182,7 +182,9 @@ namespace cpvr_vr_suite.Scripts.Runtime.Network
 
         public void ReleaseOwnership()
         {
-            if (OwnsTeleportRay())
+            // Not checked with OwnsTeleportRay: after a short point, the claim may not be back from
+            // the server yet, and the ray would stay owned and block the others. The server checks.
+            if (IsSpawned)
                 ReleaseOwnershipRpc();
         }
 
