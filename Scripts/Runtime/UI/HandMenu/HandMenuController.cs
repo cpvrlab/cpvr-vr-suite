@@ -20,6 +20,8 @@ namespace cpvr_vr_suite.Scripts.Runtime.UI
 
         [Header("UI Panels")]
         [SerializeField] List<HandmenuPanel> _panels;
+        [SerializeField, Tooltip("Optional. Shows the app version in the corner of whichever panel is open.")]
+        TMP_Text _versionText;
 
         HandmenuPanel m_lastPanel = null;
         RigOrchestrator m_orchestrator;
@@ -48,6 +50,9 @@ namespace cpvr_vr_suite.Scripts.Runtime.UI
             // (its parent) when the palm turns away, and dynamic panels must still be removed
             // when the scene changes while the menu is hidden.
             SceneManager.activeSceneChanged += OnActiveSceneChanged;
+
+            if (_versionText != null)
+                _versionText.text = "v" + Application.version;
         }
 
         void OnDestroy()
@@ -77,6 +82,14 @@ namespace cpvr_vr_suite.Scripts.Runtime.UI
             CloseAllPanels();
             panel.gameObject.SetActive(true);
             m_lastPanel = panel;
+
+            // Attached to the panel, because panels don't all sit at the same height
+            if (_versionText != null)
+            {
+                _versionText.transform.SetParent(panel.transform, false);
+                _versionText.transform.SetAsLastSibling();
+                _versionText.gameObject.SetActive(true);
+            }
         }
 
         public void OpenMainPanel()
@@ -142,6 +155,12 @@ namespace cpvr_vr_suite.Scripts.Runtime.UI
             {
                 mainPanel.RemovePanelButton(panel);
                 _panels.Remove(panel);
+                // The version label must not be destroyed together with the panel
+                if (_versionText != null && _versionText.transform.parent == panel.transform)
+                {
+                    _versionText.gameObject.SetActive(false);
+                    _versionText.transform.SetParent(transform, false);
+                }
                 panel.transform.SetParent(null);
                 panel.gameObject.SetActive(false);
                 Destroy(panel.gameObject);
