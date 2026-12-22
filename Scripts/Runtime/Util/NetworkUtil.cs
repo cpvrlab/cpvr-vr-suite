@@ -1,5 +1,4 @@
-using System.Net;
-using System.Net.Sockets;
+using System;
 
 namespace cpvr_vr_suite.Scripts.Runtime.Util
 {
@@ -11,14 +10,11 @@ namespace cpvr_vr_suite.Scripts.Runtime.Util
         /// Get the local ip address of the machine.
         /// </summary>
         /// <returns>The current IP address as a string or '?'</returns>
-        public static string GetLocalIpAddress() {
-            var host = Dns.GetHostEntry(Dns.GetHostName());
-            foreach (var ip in host.AddressList) {
-                if (ip.AddressFamily == AddressFamily.InterNetwork)
-                    return ip.ToString();
-            }
-
-            return "?";
+        [Obsolete("Use LocalNetworkInfo.Get(), which also gives the network's prefix length.")]
+        public static string GetLocalIpAddress()
+        {
+            var info = LocalNetworkInfo.Get();
+            return info.IsValid ? info.Address.ToString() : "?";
         }
     }
 }

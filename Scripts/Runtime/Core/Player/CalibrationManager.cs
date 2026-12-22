@@ -44,6 +44,32 @@ namespace cpvr_vr_suite.Scripts.Runtime.Core
                 SaveCalibration();
         }
 
+        /// <summary>
+        /// Leaves calibration mode without saving, e.g. when the session ends meanwhile. The
+        /// markers go back to the last saved calibration.
+        /// </summary>
+        public void CancelCalibration()
+        {
+            if (!m_isCalibrating) return;
+            m_isCalibrating = false;
+
+            if (m_passthrough != null)
+                m_passthrough.ActivePassthrough(false, true);
+
+            SetInteractables(true);
+
+            m_firstMarker.gameObject.SetActive(false);
+            m_secondMarker.gameObject.SetActive(false);
+            m_planeCollider.enabled = false;
+
+            // Same as Start: the markers show the saved calibration again
+            if (MarkerPrefs.LoadPrefs(out var pos1, out var pos2))
+            {
+                m_firstMarker.position = pos1;
+                m_secondMarker.position = pos2;
+            }
+        }
+
         void SaveCalibration()
         {
             Vector3[] coordinates = { m_firstMarker.localPosition, m_secondMarker.localPosition };

@@ -179,17 +179,19 @@ namespace cpvr_vr_suite.Scripts.Runtime.UI
             Destroy(go, clip.clip.length * 1.1f);
         }
 
+        // Includes inactive elements: panels such as the Networking panel show and hide parts of
+        // themselves, and those parts were left without click sound.
         void AddUiElementSoundFeedback(HandmenuPanel panel)
         {
-            var buttons = panel.GetComponentsInChildren<Button>();
+            var buttons = panel.GetComponentsInChildren<Button>(true);
             foreach (var button in buttons)
                 AddButtonSoundFeedback(button);
 
-            var toggles = panel.GetComponentsInChildren<Toggle>();
+            var toggles = panel.GetComponentsInChildren<Toggle>(true);
             foreach (var toggle in toggles)
                 AddToggleSoundFeedback(toggle);
 
-            var inputFields = panel.GetComponentsInChildren<TMP_InputField>();
+            var inputFields = panel.GetComponentsInChildren<TMP_InputField>(true);
             foreach (var inputField in inputFields)
                 AddInputFieldSoundFeedback(inputField);
         }

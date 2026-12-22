@@ -17,13 +17,28 @@ namespace cpvr_vr_suite.Scripts.Runtime.Network
         [SerializeField] GroupedTeleportationManager m_groupedTeleportationManagerPrefab;
         public GroupedTeleportationManager GroupedTeleportationManager { get; set; }
 
+        /// <summary>Lobby beacons (host) and the search for them (client).</summary>
+        public LobbyDiscovery LobbyDiscovery { get; private set; }
+        /// <summary>The host / join flow the Networking panel shows.</summary>
+        public LobbyConnector LobbyConnector { get; private set; }
+
+        protected override void Awake()
+        {
+            base.Awake();
+            if (Instance != this) return;
+
+            // Normally on the prefab; added here so an older prefab still works
+            LobbyDiscovery = TryGetComponent(out LobbyDiscovery discovery) ? discovery : gameObject.AddComponent<LobbyDiscovery>();
+            LobbyConnector = TryGetComponent(out LobbyConnector connector) ? connector : gameObject.AddComponent<LobbyConnector>();
+        }
+
         void Start()
         {
             //Spawn Network prefabs
-            Instantiate(m_networkManagerPrefab);        
+            Instantiate(m_networkManagerPrefab);
             NetworkManager.Singleton.OnConnectionEvent += OnClientConnected;
             NetworkManager.Singleton.OnClientStarted += OnClientStarted;
-            NetworkManager.Singleton.OnClientStopped += _ => OnNetworkSessionEnded?.Invoke();
+            NetworkManager.Singleton.OnClientStopped += OnClientStopped;
 
             SceneManager.LoadScene("XRRigBootstrap");
         }
@@ -33,6 +48,8 @@ namespace cpvr_vr_suite.Scripts.Runtime.Network
             if (NetworkManager.Singleton.IsServer)
                 SpawnNetworkObjects();
         }
+
+        void OnClientStopped(bool wasHost) => OnNetworkSessionEnded?.Invoke();
 
         void OnClientConnected(NetworkManager manager, ConnectionEventData data)
         {
@@ -55,14 +72,14 @@ namespace cpvr_vr_suite.Scripts.Runtime.Network
                 GroupedTeleportationManager.GetComponent<NetworkObject>().Spawn(false);
             }
         }
-        
+
         void OnDestroy()
         {
             if (NetworkManager.Singleton != null)
             {
                 NetworkManager.Singleton.OnConnectionEvent -= OnClientConnected;
                 NetworkManager.Singleton.OnClientStarted -= OnClientStarted;
-                NetworkManager.Singleton.OnClientStopped -= _ => OnNetworkSessionEnded?.Invoke();
+                NetworkManager.Singleton.OnClientStopped -= OnClientStopped;
             }
         }
     }

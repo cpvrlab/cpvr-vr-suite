@@ -10,6 +10,8 @@ GameObject:
   m_Component:
   - component: {fileID: 5810760985219836833}
   - component: {fileID: 1098793865838666344}
+  - component: {fileID: 4139861108473703123}
+  - component: {fileID: 6665491381463528899}
   m_Layer: 0
   m_Name: NetworkController
   m_TagString: Untagged
@@ -48,3 +50,31 @@ MonoBehaviour:
   m_networkManagerPrefab: {fileID: 6344195978192730002, guid: b06f680e02025504da0d1a23cdb0c710, type: 3}
   m_networkSceneControllerPrefab: {fileID: 2841515764414540566, guid: 178078248e35623468736052918da0e6, type: 3}
   m_groupedTeleportationManagerPrefab: {fileID: 5160613740671783673, guid: c9c78109c1127459db45bee6cbedfcc7, type: 3}
+--- !u!114 &4139861108473703123
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2840879733350748075}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 92ef305bd3b44307b858408a6e757548, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: bfh.cpvrlab-vr-suite.scripts::cpvr_vr_suite.Scripts.Runtime.Network.LobbyDiscovery
+  m_discoveryPort: 47777
+  m_beaconInterval: 1
+  m_lobbyTimeout: 3
+--- !u!114 &6665491381463528899
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2840879733350748075}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a3982e545e97d3e2898ecafb5d019f4e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: bfh.cpvrlab-vr-suite.scripts::cpvr_vr_suite.Scripts.Runtime.Network.LobbyConnector
+  m_manualJoinDelay: 5
