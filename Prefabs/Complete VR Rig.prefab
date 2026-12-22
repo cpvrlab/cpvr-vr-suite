@@ -5579,7 +5579,9 @@ MonoBehaviour:
   m_handTrackingEvents: {fileID: 3539410677894872966}
   m_handShapeOrPose: {fileID: 11400000, guid: 59cfbbbf3585a7a468e0fff0b661d0b4, type: 2}
   m_minimumHoldTime: 0.1
-  m_gestureDetectionInterval: 0.1
+  m_gestureDetectionInterval: 0.03
+  m_holdShapeOrPose: {fileID: 11400000, guid: 9123289cdd469a7808d4c438bb2123d6, type: 2}
+  m_releaseDelay: 0.25
 --- !u!1 &2159967554067757482
 GameObject:
   m_ObjectHideFlags: 0
@@ -12893,7 +12895,9 @@ MonoBehaviour:
   m_handTrackingEvents: {fileID: 7882437829051122720}
   m_handShapeOrPose: {fileID: 11400000, guid: 59cfbbbf3585a7a468e0fff0b661d0b4, type: 2}
   m_minimumHoldTime: 0.1
-  m_gestureDetectionInterval: 0.1
+  m_gestureDetectionInterval: 0.03
+  m_holdShapeOrPose: {fileID: 11400000, guid: 9123289cdd469a7808d4c438bb2123d6, type: 2}
+  m_releaseDelay: 0.25
 --- !u!1 &4379633505462263652
 GameObject:
   m_ObjectHideFlags: 0

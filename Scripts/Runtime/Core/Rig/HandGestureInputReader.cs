@@ -24,10 +24,16 @@ namespace cpvr_vr_suite.Scripts.Runtime.Core
         [Tooltip("The interval at which the gesture detection is performed.")]
         float m_gestureDetectionInterval = 0.1f;
 
-        XRHandShape m_handShape;
-        XRHandPose m_handPose;
+        [SerializeField]
+        [Tooltip("Optional, looser hand shape or pose that keeps the gesture going once it is performed. Without it, the shape or pose above is used.")]
+        ScriptableObject m_holdShapeOrPose;
+
+        [SerializeField]
+        [Tooltip("How long the hand may miss the shape or pose before a performed gesture ends, in seconds. Bridges short tracking errors.")]
+        float m_releaseDelay;
+
         bool m_wasDetected;
-        bool m_performedTriggered;
+        float m_lastDetectedTime;
         float m_timeOfLastConditionCheck;
         float m_holdStartTime;
         bool m_currentlyPerformed, m_frameCheck;
@@ -39,9 +45,6 @@ namespace cpvr_vr_suite.Scripts.Runtime.Core
             m_wasReleasedThisFrame = new BoolReference(false);
 
             m_handTrackingEvents.jointsUpdated.AddListener(OnJointsUpdated);
-
-            m_handShape = m_handShapeOrPose as XRHandShape;
-            m_handPose = m_handShapeOrPose as XRHandPose;
         }
 
         void Update()
@@ -65,34 +68,60 @@ namespace cpvr_vr_suite.Scripts.Runtime.Core
             if (!isActiveAndEnabled || Time.time < m_timeOfLastConditionCheck + m_gestureDetectionInterval)
                 return;
 
-            var detected =
-                m_handTrackingEvents.handIsTracked &&
-                m_handShape != null && m_handShape.CheckConditions(eventArgs) ||
-                m_handPose != null && m_handPose.CheckConditions(eventArgs);
+            var required = m_currentlyPerformed && m_holdShapeOrPose != null ? m_holdShapeOrPose : m_handShapeOrPose;
+            var wasPerformed = m_currentlyPerformed;
+            UpdateGesture(CheckConditions(required, eventArgs), Time.timeSinceLevelLoad);
 
-            if (!m_wasDetected && detected)
+            // With a separate hold pose the limits are meant to be tuned, so log what ended the gesture
+            if (wasPerformed && !m_currentlyPerformed && m_holdShapeOrPose != null)
+                LogRelease(eventArgs.hand);
+
+            m_timeOfLastConditionCheck = Time.time;
+        }
+
+        static bool CheckConditions(ScriptableObject shapeOrPose, XRHandJointsUpdatedEventArgs eventArgs) =>
+            shapeOrPose switch
             {
-                m_holdStartTime = Time.timeSinceLevelLoad;
+                XRHandShape shape => shape.CheckConditions(eventArgs),
+                XRHandPose pose => pose.CheckConditions(eventArgs),
+                _ => false
+            };
+
+        void UpdateGesture(bool detected, float time)
+        {
+            if (detected)
+            {
+                if (!m_wasDetected)
+                    m_holdStartTime = time;
+
+                m_lastDetectedTime = time;
+                if (time - m_holdStartTime > m_minimumHoldTime)
+                    m_currentlyPerformed = true;
             }
-            else if (m_wasDetected && !detected)
+            else if (m_currentlyPerformed && time - m_lastDetectedTime < m_releaseDelay)
             {
-                m_performedTriggered = false;
+                return;
+            }
+            else
+            {
                 m_currentlyPerformed = false;
             }
 
             m_wasDetected = detected;
+        }
 
-            if (!m_performedTriggered && detected)
+        void LogRelease(XRHand hand)
+        {
+            string Curl(XRHandFingerID finger, XRFingerShapeTypes type)
             {
-                var holdTimer = Time.timeSinceLevelLoad - m_holdStartTime;
-                if (holdTimer > m_minimumHoldTime)
-                {
-                    m_currentlyPerformed = true;
-                    m_performedTriggered = true;
-                }
+                var shape = hand.CalculateFingerShape(finger, type);
+                var hasValue = type == XRFingerShapeTypes.FullCurl ? shape.TryGetFullCurl(out var value) : shape.TryGetTipCurl(out value);
+                return hasValue ? value.ToString("F2") : "-";
             }
 
-            m_timeOfLastConditionCheck = Time.time;
+            Debug.Log($"[Gesture] {hand.handedness} {m_handShapeOrPose.name} ended: index curl {Curl(XRHandFingerID.Index, XRFingerShapeTypes.FullCurl)}, " +
+                $"tip curl middle {Curl(XRHandFingerID.Middle, XRFingerShapeTypes.TipCurl)}, ring {Curl(XRHandFingerID.Ring, XRFingerShapeTypes.TipCurl)}, " +
+                $"little {Curl(XRHandFingerID.Little, XRFingerShapeTypes.TipCurl)}");
         }
 
         IEnumerator TrueForOneFrame(BoolReference boolRef)
