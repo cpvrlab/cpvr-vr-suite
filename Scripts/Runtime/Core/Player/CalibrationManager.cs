@@ -71,7 +71,6 @@ namespace cpvr_vr_suite.Scripts.Runtime.Core
         void SetCalibrating(bool value)
         {
             m_isCalibrating = value;
-            Debug.Log($"[Calibration] {(value ? "Started" : "Ended")}");
             FindRays();
 
             if (m_passthrough != null)
@@ -116,7 +115,6 @@ namespace cpvr_vr_suite.Scripts.Runtime.Core
                 m_firstMarker.position = position;
             else if (m_leftHandMarker.IsPlacedBy(interactor))
                 m_secondMarker.position = position;
-            Debug.Log($"[Calibration] {interactor.handedness} hand placed its marker at {position}");
         }
 
         // The saved positions are relative to the XR Origin, like in SaveCalibration
